@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Signup | Quiz App</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #7b2ff7, #f107a3);
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .signup-wrapper {
+      width: 100%;
+      max-width: 550px;
+      background: #ffffff;
+      padding: 50px 40px;
+      border-radius: 12px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.15);
+      animation: fadeIn 0.6s ease;
+    }
+
+    .signup-wrapper h2 {
+      text-align: center;
+      color: #7b2ff7;
+      margin-bottom: 30px;
+      font-size: 30px;
+    }
+
+    .inputField {
+      width: 100%;
+      padding: 16px;
+      margin-bottom: 22px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: 0.2s ease;
+    }
+
+    .inputField:focus {
+      outline: none;
+      border-color: #7b2ff7;
+      box-shadow: 0 0 5px #7b2ff770;
+    }
+
+    .signup-button {
+      width: 100%;
+      padding: 14px;
+      background-color: #7b2ff7;
+      color: white;
+      font-size: 18px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .signup-button:hover {
+      background-color: #631ecf;
+    }
+
+    .signup-wrapper p {
+      text-align: center;
+      margin-top: 25px;
+      font-size: 15px;
+      color: #333;
+    }
+
+    .signup-wrapper a {
+      color: #7b2ff7;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .signup-wrapper a:hover {
+      text-decoration: underline;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 600px) {
+      .signup-wrapper {
+        padding: 30px 20px;
+        margin: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="signup-wrapper">
+    <h2>Create New Account</h2>
+    <form onsubmit="signupUser(); return false;" autocomplete="off">
+      <input type="text" id="signupUsername" class="inputField" placeholder="Choose a username" autocomplete="off" />
+      <input type="password" id="signupPassword" class="inputField" placeholder="Create a password" autocomplete="off" />
+      <button type="submit" class="signup-button">Signup</button>
+    </form>
+    <p>Already have an account? <a href="login.html">Login</a></p>
+  </div>
+
+  <script>
+    function signupUser(){
+      const username = document.getElementById("signupUsername").value.trim();
+      const password = document.getElementById("signupPassword").value.trim();
+
+      if (!username || !password) {
+        alert("Please enter both fields.");
+        return;
+      }
+
+      let users = JSON.parse(localStorage.getItem("users")) || [];
+
+      if(users.some(u => u.username === username)){
+        alert("Username already exists!");
+        return;
+      }
+
+      users.push({username, password});
+      localStorage.setItem("users", JSON.stringify(users));
+      alert("Signup successful!");
+      window.location.href = "login.html";
+    }
+  </script>
+</body>
+</html>

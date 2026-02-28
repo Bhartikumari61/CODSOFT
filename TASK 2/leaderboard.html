@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Leaderboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(to right, #fceabb, #f8b500);
+      margin: 0;
+      margin-top: 50px;
+      padding: 20px;
+    }
+
+    .box {
+      max-width: 1280px;
+      margin: auto;
+      background: #ffffff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 0 25px rgba(0, 0, 0, 0.08);
+    }
+
+    h2 {
+      text-align: center;
+      color: #ff5722;
+      font-size: 28px;
+      margin-bottom: 20px;
+    }
+
+    .flex-container {
+      display: flex;
+      gap: 30px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+    }
+
+    .tableContainer, .rightPanel {
+      flex: 1;
+    }
+
+    .tableContainer {
+      max-height: 500px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      background: #fafafa;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      padding: 14px;
+      border-bottom: 1px solid #e0e0e0;
+      text-align: center;
+      font-size: 14px;
+    }
+
+    th {
+      background-color: #ff5722;
+      color: white;
+      position: sticky;
+      top: 0;
+    }
+
+    tr:hover {
+      background-color: #ffe0b2;
+      cursor: pointer;
+    }
+
+    tr.selected {
+      background-color: #ffe0b2 !important;
+      font-weight: bold;
+    }
+
+    canvas {
+      display: block;
+      max-width: 300px;
+      margin: 0 auto 20px;
+      background: linear-gradient(to bottom right, #fffde7, #ffe082);
+      padding: 15px;
+      border-radius: 12px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    .status-text {
+      text-align: center;
+      font-weight: bold;
+      font-size: 18px;
+      margin: 10px 0;
+      color: #00796b;
+    }
+
+    .detailsBox {
+      font-size: 14px;
+      background: #f5f5f5;
+      padding: 12px;
+      border-radius: 8px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .detailsBox table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .detailsBox th, .detailsBox td {
+      border: 1px solid #ccc;
+      padding: 8px;
+      font-size: 13px;
+    }
+
+    .footer-actions {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    .footer-actions a {
+      padding: 10px 15px;
+      font-size: 15px;
+      border-radius: 6px;
+      border: none;
+      margin: 6px;
+      background-color: #ff5722;
+      color: white;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .footer-actions a:hover {
+      background-color: #e64a19;
+    }
+
+    @media (max-width: 768px) {
+      .flex-container {
+        flex-direction: column;
+      }
+
+      canvas {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="box">
+    <h2>Leaderboard & User Performance</h2>
+
+    <div class="flex-container">
+      <!-- 📋 Table -->
+      <div class="tableContainer">
+        <table>
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>User</th>
+              <th>Score</th>
+              <th>Attempted</th>
+              <th>Level</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </div>
+
+      <!-- 📊 Graph + Report -->
+      <div class="rightPanel">
+        <canvas id="scoreChart"></canvas>
+        <div class="status-text" id="passFailStatus"></div>
+        <div class="detailsBox" id="questionDetails">
+          <!-- <i>Select a user to see detailed report.</i> -->
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-actions">
+      <a href="index.html">🏠 Back to Home</a>
+    </div>
+  </div>
+
+  <script>
+    const data = JSON.parse(localStorage.getItem("leaderboard")) || [];
+    const answers = JSON.parse(localStorage.getItem("answers")) || {};
+    const tbody = document.getElementById("leaderboardBody");
+    const detailsBox = document.getElementById("questionDetails");
+    const statusText = document.getElementById("passFailStatus");
+    const ctx = document.getElementById("scoreChart").getContext("2d");
+
+    let selectedRow = null;
+    let chart;
+
+    data.sort((a, b) => b.score - a.score);
+
+    function renderTable() {
+      tbody.innerHTML = "";
+      data.forEach((entry, i) => {
+        const percent = Math.round((entry.score / 10) * 100);
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${i + 1}</td>
+          <td>${entry.user}</td>
+          <td>${entry.score}/10 (${percent}%)</td>
+          <td>${entry.attempt}</td>
+          <td>${entry.level?.toUpperCase() || "N/A"}</td>
+          <td>${entry.time}</td>
+        `;
+        row.addEventListener("click", () => {
+          if (selectedRow) selectedRow.classList.remove("selected");
+          row.classList.add("selected");
+          selectedRow = row;
+          renderChart(entry, i + 1);
+        });
+        tbody.appendChild(row);
+      });
+    }
+
+    function renderChart(entry, rank) {
+      const percent = Math.round((entry.score / 10) * 100);
+      const status = entry.score >= 5 ? "✅ PASS" : "❌ FAIL";
+
+      statusText.textContent = `Rank: ${rank} | Status: ${status}`;
+
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+          labels: ["Correct", "Wrong"],
+          datasets: [{
+            data: [entry.score, 10 - entry.score],
+            backgroundColor: ["#26c6da", "#e0e0e0"]
+          }]
+        },
+        options: {
+          plugins: {
+            title: {
+              display: true,
+              text: `${entry.user}'s Accuracy: ${percent}% | Level: ${entry.level?.toUpperCase() || "N/A"}`
+            },
+            legend: {
+              position: 'bottom'
+            }
+          }
+        }
+      });
+
+    //   const userAnswers = answers[entry.user] || [];
+    //   if (userAnswers.length) {
+    //     const rows = userAnswers.map((q, idx) => `
+    //       <tr>
+    //         <td>${idx + 1}</td>
+    //         <td>${q.question}</td>
+    //         <td>${q.correct}</td>
+    //         <td style="color:${q.correct === q.selected ? 'green' : 'red'}">${q.selected}</td>
+    //         <td>${q.correct === q.selected ? "✅" : "❌"}</td>
+    //       </tr>
+    //     `).join("");
+
+    //     detailsBox.innerHTML = `
+    //       <h3 style="margin-bottom: 10px;">📋 Answer Breakdown:</h3>
+    //       <table>
+    //         <thead>
+    //           <tr style="background:#ffe0b2;">
+    //             <th>#</th>
+    //             <th>Question</th>
+    //             <th>Correct</th>
+    //             <th>Your Answer</th>
+    //             <th>Status</th>
+    //           </tr>
+    //         </thead>
+    //         <tbody>
+    //           ${rows}
+    //         </tbody>
+    //       </table>
+    //     `;
+    //   } else {
+    //     detailsBox.innerHTML = "<i>No answer details available for this user.</i>";
+    //   }
+    }
+
+    renderTable();
+    if (data.length) {
+      document.querySelectorAll("#leaderboardBody tr")[0].click();
+    }
+  </script>
+</body>
+</html>
